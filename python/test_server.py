@@ -99,7 +99,7 @@ def test_unsupported_format_400(server_url):
 def test_dictionary_replacement_is_literal(server_url, monkeypatch):
     captured = {}
 
-    def fake_synth(text, speaker):
+    def fake_synth(text, speaker, auto_language=True):
         captured["text"] = text
         captured["speaker"] = speaker
         return _make_wav()
@@ -122,7 +122,7 @@ def test_dictionary_replacement_is_literal(server_url, monkeypatch):
 def test_settings_voice_speed_dictionary(server_url, monkeypatch, tmp_path):
     captured = {}
 
-    def fake_synth(text, speaker):
+    def fake_synth(text, speaker, auto_language=True):
         captured["text"] = text
         captured["speaker"] = speaker
         return _make_wav(seconds=1.0)
@@ -144,8 +144,62 @@ def test_settings_voice_speed_dictionary(server_url, monkeypatch, tmp_path):
     assert _wav_seconds(body) == pytest.approx(1.0 / 1.5, abs=0.1)
 
 
+def test_dictionary_does_not_touch_inside_words():
+    assert tts_server.apply_dictionary("MAIL BUILD digital", {"AI": "эй ай", "UI": "ю ай", "git": "гит"}) == "MAIL BUILD digital"
+    assert tts_server.apply_dictionary("AI и UI, git-репозиторий", {"AI": "эй ай", "UI": "ю ай", "git": "гит"}) == "эй ай и ю ай, гит-репозиторий"
+
+
+def test_english_preview_honours_explicit_voice(server_url, monkeypatch):
+    calls = {}
+
+    def fake_ru(text, speaker):
+        calls["ru"] = (text, speaker)
+        return _make_wav()
+
+    def fake_en(text):
+        calls["en"] = text
+        return _make_wav()
+
+    monkeypatch.setattr(tts_server, "synth_ru", fake_ru)
+    monkeypatch.setattr(tts_server, "synth_english", fake_en)
+    monkeypatch.setattr(tts_server, "DATA_DIR", tts_server.Path("/nonexistent-test-dir"))
+    status, _, _ = _post(server_url, "/v1/audio/speech", {
+        "input": "Hello! This is a preview of the custom TTS server.",
+        "voice": "eugene",
+        "response_format": "wav",
+    })
+    assert status == 200
+    assert "en" not in calls
+    assert calls["ru"][1] == "eugene"
+    assert calls["ru"][0].startswith("хелло")
+
+
+def test_english_without_silero_voice_uses_piper(server_url, monkeypatch):
+    calls = {}
+
+    def fake_ru(text, speaker):
+        calls["ru"] = (text, speaker)
+        return _make_wav()
+
+    def fake_en(text):
+        calls["en"] = text
+        return _make_wav()
+
+    monkeypatch.setattr(tts_server, "synth_ru", fake_ru)
+    monkeypatch.setattr(tts_server, "synth_english", fake_en)
+    monkeypatch.setattr(tts_server, "DATA_DIR", tts_server.Path("/nonexistent-test-dir"))
+    status, _, _ = _post(server_url, "/v1/audio/speech", {
+        "input": "Hello preview",
+        "voice": "nova",
+        "response_format": "wav",
+    })
+    assert status == 200
+    assert "ru" not in calls
+    assert calls["en"] == "Hello preview"
+
+
 def test_mp3_conversion_without_models(server_url, monkeypatch):
-    monkeypatch.setattr(tts_server, "synthesize_text", lambda text, speaker: _make_wav())
+    monkeypatch.setattr(tts_server, "synthesize_text", lambda text, speaker, auto_language=True: _make_wav())
     monkeypatch.setattr(tts_server, "DATA_DIR", tts_server.Path("/nonexistent-test-dir"))
     status, ctype, body = _post(server_url, "/v1/audio/speech", {
         "input": "Привет",

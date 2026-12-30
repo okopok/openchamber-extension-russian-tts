@@ -156,7 +156,11 @@ test("service exposes settings, logs and test proxy", async (t) => {
   const headers = { authorization: "Bearer test" };
 
   const initial = await (await fetch(`${base}/settings`, { headers })).json();
-  assert.deepEqual(initial, { ok: true, settings: { voice: "baya", speed: 1.0, dictionary: {} } });
+  assert.equal(initial.ok, true);
+  assert.equal(initial.settings.voice, "baya");
+  assert.equal(initial.settings.speed, 1.0);
+  assert.equal(initial.settings.dictionary.API, "апи");
+  assert.equal(initial.settings.dictionary.TTS, "тэ тэ эс");
 
   const put = await fetch(`${base}/settings`, {
     method: "PUT",
