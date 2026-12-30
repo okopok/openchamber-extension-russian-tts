@@ -2,7 +2,14 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { createLogger } from "./logger.js";
-import { ensureInstalled, isInstalled, removeInstalled, startServer, stopChild } from "./provision.js";
+import {
+  ensureInstalled,
+  isInstalled,
+  killActiveProcesses,
+  removeInstalled,
+  startServer,
+  stopChild,
+} from "./provision.js";
 import { read as readSettings, write as writeSettings } from "./settings.js";
 
 const PORT = Number(process.env.OPENCHAMBER_SERVICE_PORT || 0);
@@ -99,10 +106,25 @@ function attachChild(childProcess) {
 }
 
 async function startPython() {
-  const started = await startServer({ dataDir: DATA_DIR, settings: readSettings(DATA_DIR) });
-  child = started.child;
+  let started;
+  try {
+    started = await startServer({
+      dataDir: DATA_DIR,
+      settings: readSettings(DATA_DIR),
+      onSpawn: (childProcess) => {
+        child = childProcess;
+        attachChild(childProcess);
+      },
+    });
+  } catch (error) {
+    if (child) await stopPython();
+    throw error;
+  }
+  if (stopping) {
+    await stopPython();
+    return;
+  }
   state.port = started.port;
-  attachChild(started.child);
   setPhase("ready", "Ready");
 }
 
@@ -217,6 +239,7 @@ async function handle(req, res, url) {
     (async () => {
       try {
         await stopPython();
+        await killActiveProcesses();
         await removeInstalled(DATA_DIR);
         if (stopping) return;
         await ensureInstalled({ dataDir: DATA_DIR, onProgress });
@@ -310,7 +333,7 @@ async function shutdown() {
   if (stopping) return;
   stopping = true;
   logger.info("shutting down");
-  await stopPython();
+  await Promise.all([stopPython(), killActiveProcesses()]);
   server.close(() => process.exit(0));
   // Do not hang on keep-alive connections.
   setTimeout(() => process.exit(0), 1000).unref();

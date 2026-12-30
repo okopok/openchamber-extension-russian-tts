@@ -152,8 +152,10 @@ test("provision installs uv, venv, deps, models and writes marker last", async (
 
   const installCall = calls.find((c) => c.cmd === "curl" && c.args.some((a) => a.includes("install.sh")));
   assert.ok(installCall, "expected uv installer download");
+  assert.match(installCall.args.at(-1), /^https:\/\/astral\.sh\/uv\/\d+\.\d+\.\d+\/install\.sh$/);
   const shCall = calls.find((c) => c.cmd === "sh");
   assert.equal(shCall.opts.env.UV_INSTALL_DIR, path.join(dir, "bin"));
+  assert.match(shCall.opts.env.UV_VERSION, /^\d+\.\d+\.\d+$/);
   const venvCall = calls.find((c) => path.basename(c.cmd) === "uv" && c.args[0] === "venv");
   assert.deepEqual(venvCall.args.slice(1), ["--python", "3.12", path.join(dir, "venv")]);
   const pipCall = calls.find((c) => path.basename(c.cmd) === "uv" && c.args[0] === "pip");

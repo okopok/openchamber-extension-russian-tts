@@ -13,10 +13,13 @@ const SERVER_SCRIPT = path.join(PYTHON_DIR, "tts_server.py");
 const MARKER = "installed.json";
 const VOICE_FILES = ["en_US-lessac-medium.onnx", "en_US-lessac-medium.onnx.json"];
 const VOICE_BASE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium";
-const UV_INSTALL_URL = "https://astral.sh/uv/install.sh";
+const UV_VERSION = /^\d+\.\d+\.\d+$/.test(process.env.UV_VERSION || "") ? process.env.UV_VERSION : "0.12.18";
+const UV_INSTALL_URL = `https://astral.sh/uv/${UV_VERSION}/install.sh`;
 const INSTALL_PARTS = ["bin", "venv", "voices", "torch", "python", "cache", MARKER, `${MARKER}.tmp`];
 const SILERO_SNIPPET =
   "import torch; torch.hub.load('snakers4/silero-models', 'silero_tts', language='ru', speaker='v4_ru', trust_repo=True)";
+
+const activeProcesses = new Set();
 
 function defaultRun(cmd, args, { env = {}, cwd, input } = {}) {
   return new Promise((resolve, reject) => {
@@ -25,6 +28,7 @@ function defaultRun(cmd, args, { env = {}, cwd, input } = {}) {
       cwd,
       stdio: ["pipe", "pipe", "pipe"],
     });
+    activeProcesses.add(child);
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding("utf8");
@@ -35,8 +39,12 @@ function defaultRun(cmd, args, { env = {}, cwd, input } = {}) {
     child.stderr.on("data", (chunk) => {
       stderr += chunk;
     });
-    child.on("error", reject);
+    child.on("error", (error) => {
+      activeProcesses.delete(child);
+      reject(error);
+    });
     child.on("close", (code) => {
+      activeProcesses.delete(child);
       if (code === 0) resolve({ stdout, stderr });
       else {
         const detail = stderr.trim() || stdout.trim();
@@ -46,6 +54,12 @@ function defaultRun(cmd, args, { env = {}, cwd, input } = {}) {
     if (input !== undefined) child.stdin.end(input);
     else child.stdin.end();
   });
+}
+
+export async function killActiveProcesses(timeoutMs = 2000) {
+  const children = [...activeProcesses];
+  activeProcesses.clear();
+  await Promise.all(children.map((child) => stopChild(child, timeoutMs)));
 }
 
 function findOnPath(cmd) {
@@ -89,7 +103,7 @@ async function resolveUv(dataDir, deps) {
   const script = await deps.run("curl", ["-LsSf", UV_INSTALL_URL]);
   await deps.run("sh", ["-s"], {
     input: script.stdout,
-    env: { UV_INSTALL_DIR: path.join(dataDir, "bin"), UV_NO_MODIFY_PATH: "1" },
+    env: { UV_INSTALL_DIR: path.join(dataDir, "bin"), UV_NO_MODIFY_PATH: "1", UV_VERSION },
   });
   if (!existsSync(local)) {
     throw new Error(`uv installation failed: ${local} not found`);
@@ -185,7 +199,7 @@ export async function stopChild(child, timeoutMs = 3000) {
   });
 }
 
-export async function startServer({ dataDir, settings, timeoutMs = 30000 } = {}) {
+export async function startServer({ dataDir, settings, timeoutMs = 30000, onSpawn = () => {} } = {}) {
   if (!dataDir) throw new TypeError("dataDir is required");
   if (settings) writeSettings(dataDir, settings);
   const venvPython = path.join(dataDir, "venv", "bin", "python");
@@ -205,6 +219,7 @@ export async function startServer({ dataDir, settings, timeoutMs = 30000 } = {})
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
+  onSpawn(child);
 
   const deadline = Date.now() + timeoutMs;
   let exited = null;

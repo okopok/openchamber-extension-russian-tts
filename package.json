@@ -5,6 +5,22 @@
   "type": "module",
   "license": "MIT",
   "description": "Local Russian TTS for OpenChamber (Silero + Piper)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/okopok/openchamber-extension-russian-tts.git"
+  },
+  "homepage": "https://github.com/okopok/openchamber-extension-russian-tts#readme",
+  "bugs": {
+    "url": "https://github.com/okopok/openchamber-extension-russian-tts/issues"
+  },
+  "keywords": [
+    "openchamber",
+    "extension",
+    "tts",
+    "russian",
+    "silero",
+    "piper"
+  ],
   "scripts": {
     "build": "node panel/build.mjs",
     "test": "node --test"
@@ -23,7 +39,10 @@
       },
       "service": {
         "entry": "service/main.js",
-        "runtime": "host"
+        "runtime": "host",
+        "permissions": {
+          "exec": ["uv", "python", "python3", "curl", "sh", "ffmpeg"]
+        }
       }
     }
   },
