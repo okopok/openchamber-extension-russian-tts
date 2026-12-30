@@ -246,12 +246,32 @@ async function handle(req, res, url) {
     const payload = { ...body };
     if (payload.input === undefined) payload.input = payload.text ?? "Проверка голоса";
     delete payload.text;
+    // Panel serviceRequest answers are UTF-8 text only, so audio can be requested as base64 JSON.
+    const asJson = payload.encoding === "base64";
+    delete payload.encoding;
     const upstream = await fetch(`http://127.0.0.1:${state.port}/v1/audio/speech`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
     });
     const buffer = Buffer.from(await upstream.arrayBuffer());
+    if (asJson) {
+      if (!upstream.ok) {
+        let message = `TTS server error (${upstream.status})`;
+        try {
+          const parsed = JSON.parse(buffer.toString("utf8"));
+          if (parsed && typeof parsed.error === "string") message = parsed.error;
+        } catch {}
+        sendJson(res, upstream.status, { ok: false, error: message });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        contentType: upstream.headers.get("content-type") || "audio/mpeg",
+        audio: buffer.toString("base64"),
+      });
+      return;
+    }
     res.writeHead(upstream.status, {
       "content-type": upstream.headers.get("content-type") || "application/json",
       "content-length": buffer.length,

@@ -185,6 +185,17 @@ test("service exposes settings, logs and test proxy", async (t) => {
   assert.equal(audio.headers.get("content-type"), "audio/wav");
   assert.equal(Buffer.from(await audio.arrayBuffer()).toString(), "RIFFfakewav");
 
+  const audioJson = await fetch(`${base}/test`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ input: "Привет", response_format: "wav", encoding: "base64" }),
+  });
+  assert.equal(audioJson.status, 200);
+  const parsedAudio = await audioJson.json();
+  assert.equal(parsedAudio.ok, true);
+  assert.equal(parsedAudio.contentType, "audio/wav");
+  assert.equal(Buffer.from(parsedAudio.audio, "base64").toString(), "RIFFfakewav");
+
   const logs = await (await fetch(`${base}/logs`, { headers })).json();
   assert.ok(logs.lines.length > 0);
   assert.ok(logs.lines.some((line) => line.includes("settings updated")));

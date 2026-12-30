@@ -1,5 +1,15 @@
-import { copyFile } from "node:fs/promises";
+import { build } from "esbuild";
 
-// Task 1 shell build: panel has no imports yet. Replaced with esbuild bundling in Task 4.
-await copyFile(new URL("./src/main.ts", import.meta.url), new URL("./main.js", import.meta.url));
+await build({
+  bundle: true,
+  logLevel: "info",
+  minify: false,
+  sourcemap: false,
+  entryPoints: ["panel/src/main.ts"],
+  outfile: "panel/main.js",
+  format: "iife",
+  platform: "browser",
+  target: "chrome120",
+});
+
 console.log("build ok: panel/main.js");
