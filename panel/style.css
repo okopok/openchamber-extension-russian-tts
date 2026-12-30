@@ -1,0 +1,222 @@
+:root {
+  color-scheme: light dark;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+body {
+  padding: 12px 12px 20px;
+  color: var(--oc-fg, CanvasText);
+  font-family: var(--oc-font, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge.ready {
+  color: var(--oc-success-text, #30a46c);
+}
+
+.badge.busy {
+  color: var(--oc-warning-text, #f5a524);
+}
+
+.badge.error {
+  color: var(--oc-error-text, #e5484d);
+}
+
+.progress {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  overflow: hidden;
+}
+
+.progress > div {
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: var(--oc-primary, #3b82f6);
+  transition: width 0.3s ease;
+}
+
+.muted {
+  color: var(--oc-muted, GrayText);
+}
+
+.small {
+  font-size: 11px;
+}
+
+.error-text {
+  color: var(--oc-error-text, #e5484d);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.card {
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: var(--oc-radius, 8px);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+label.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+label.field > span {
+  font-size: 11px;
+  color: var(--oc-muted, GrayText);
+}
+
+select,
+input[type="text"],
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--oc-elevated, color-mix(in srgb, currentColor 5%, transparent));
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 6px;
+  padding: 5px 8px;
+  min-width: 0;
+}
+
+textarea {
+  font-family: var(--oc-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  min-height: 90px;
+  resize: vertical;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--oc-primary, #3b82f6);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--oc-elevated, color-mix(in srgb, currentColor 7%, transparent));
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--oc-primary, #3b82f6);
+  color: var(--oc-primary-fg, #fff);
+  border-color: transparent;
+}
+
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--oc-primary, #3b82f6) 88%, currentColor);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.kv .k {
+  font-size: 11px;
+  color: var(--oc-muted, GrayText);
+}
+
+.kv .v {
+  font-family: var(--oc-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+pre.logs {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--oc-muted-surface, color-mix(in srgb, currentColor 6%, transparent));
+  font-family: var(--oc-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--oc-muted, GrayText);
+}

@@ -1,0 +1,56 @@
+{
+  "name": "openchamber-tts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Local Russian TTS for OpenChamber (Silero + Piper)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/okopok/openchamber-extension-russian-tts.git"
+  },
+  "homepage": "https://github.com/okopok/openchamber-extension-russian-tts#readme",
+  "bugs": {
+    "url": "https://github.com/okopok/openchamber-extension-russian-tts/issues"
+  },
+  "keywords": [
+    "openchamber",
+    "extension",
+    "tts",
+    "russian",
+    "silero",
+    "piper"
+  ],
+  "scripts": {
+    "build": "node panel/build.mjs",
+    "test": "node --test"
+  },
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": {
+      "openchamber": ">=2.7.0"
+    },
+    "contributes": {
+      "panel": {
+        "id": "openchamber-tts",
+        "name": "Russian TTS",
+        "icon": "icon.svg",
+        "entry": "panel/index.html"
+      },
+      "service": {
+        "entry": "service/main.js",
+        "runtime": "host",
+        "permissions": {
+          "exec": ["uv", "python", "python3", "curl", "sh", "ffmpeg"]
+        },
+        "keepRunning": true
+      }
+    }
+  },
+  "devDependencies": {
+    "@openchamber/sdk": "^2.7.0",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
