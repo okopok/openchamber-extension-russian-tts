@@ -95,7 +95,12 @@ async function exists(file) {
 
 test("settings read returns defaults when missing", async (t) => {
   const dir = await tempDir(t);
-  assert.deepEqual(readSettings(dir), { voice: "baya", speed: 1.0, dictionary: {} });
+  const defaults = readSettings(dir);
+  assert.equal(defaults.voice, "baya");
+  assert.equal(defaults.speed, 1.0);
+  assert.equal(defaults.dictionary.API, "апи");
+  assert.equal(defaults.dictionary.TTS, "тэ тэ эс");
+  assert.equal(defaults.dictionary.OpenChamber, "опенчеймбер");
 });
 
 test("settings round-trip and patch merge", async (t) => {

@@ -89,12 +89,17 @@ def models_available():
 # ---------- text pipeline ----------
 
 def apply_dictionary(text, dictionary):
-    """Literal string replacement, longest keys first; regex chars have no special meaning."""
+    """Word-aware literal replacement, longest keys first; regex chars have no special meaning."""
     if not isinstance(dictionary, dict):
         return text
     items = [(str(k), "" if v is None else str(v)) for k, v in dictionary.items() if str(k)]
     for src, dst in sorted(items, key=lambda kv: len(kv[0]), reverse=True):
-        text = text.replace(src, dst)
+        pattern = re.escape(src)
+        if src[0].isalnum() or src[0] == "_":
+            pattern = r"(?<!\w)" + pattern
+        if src[-1].isalnum() or src[-1] == "_":
+            pattern += r"(?!\w)"
+        text = re.sub(pattern, lambda _: dst, text)
     return text
 
 
@@ -213,8 +218,9 @@ def synth_ru(text, speaker):
     return buf.getvalue()
 
 
-def synthesize_text(text, speaker):
-    if not re.search(r"[а-яёА-ЯЁ]", text):
+def synthesize_text(text, speaker, auto_language=True):
+    # An explicitly requested Silero voice wins even for Latin-only text, so voice previews match the selection.
+    if auto_language and not re.search(r"[а-яёА-ЯЁ]", text):
         return synth_english(text)
     return synth_ru(translit_latin(text), speaker)
 
@@ -309,10 +315,16 @@ class Handler(BaseHTTPRequestHandler):
             text = prepare_text(raw, dictionary)
             if not text:
                 return self._json(400, {"error": "empty input"})
-            voice_name = payload.get("voice") or settings.get("voice") or DEFAULT_VOICE
-            speaker = VOICES.get(voice_name, VOICES[DEFAULT_VOICE])
+            requested = payload.get("voice")
+            if not isinstance(requested, str):
+                requested = None
+            if requested in VOICES:
+                speaker, auto_language = VOICES[requested], False
+            else:
+                fallback = requested or settings.get("voice")
+                speaker, auto_language = VOICES.get(fallback, VOICES[DEFAULT_VOICE]), True
             with _lock:
-                audio = synthesize_text(text, speaker)
+                audio = synthesize_text(text, speaker, auto_language)
             audio = convert_audio(audio, fmt, speed)
             if fmt == "mp3":
                 self._send(200, audio, "audio/mpeg")

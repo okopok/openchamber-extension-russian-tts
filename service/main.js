@@ -10,7 +10,7 @@ import {
   startServer,
   stopChild,
 } from "./provision.js";
-import { read as readSettings, write as writeSettings } from "./settings.js";
+import { DEFAULT_DICTIONARY, read as readSettings, write as writeSettings } from "./settings.js";
 
 const PORT = Number(process.env.OPENCHAMBER_SERVICE_PORT || 0);
 const TOKEN = process.env.OPENCHAMBER_SERVICE_TOKEN || "";
@@ -139,6 +139,10 @@ async function bootstrap() {
   busy = true;
   try {
     setPhase("starting", "Checking installation");
+    // Materialise defaults so the Python server sees the built-in dictionary even before the panel saves anything.
+    const current = readSettings(DATA_DIR);
+    if (Object.keys(current.dictionary).length === 0) current.dictionary = { ...DEFAULT_DICTIONARY };
+    writeSettings(DATA_DIR, current);
     await ensureInstalled({ dataDir: DATA_DIR, onProgress });
     if (stopping) return;
     await startPython();

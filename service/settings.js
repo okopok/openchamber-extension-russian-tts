@@ -1,14 +1,82 @@
 import fs from "node:fs";
 import path from "node:path";
 
+export const DEFAULT_DICTIONARY = Object.freeze({
+  OpenChamber: "опенчеймбер",
+  OpenCode: "опенкод",
+  GitHub: "гитхаб",
+  GitLab: "гитлаб",
+  OpenAI: "опен эй ай",
+  API: "апи",
+  CLI: "си эл ай",
+  TTS: "тэ тэ эс",
+  STT: "эс тэ тэ",
+  LLM: "эл эл эм",
+  AI: "эй ай",
+  ML: "эм эл",
+  UI: "ю ай",
+  UX: "ю икс",
+  URL: "урл",
+  HTTP: "эйч ти ти пи",
+  HTTPS: "эйч ти ти пи эс",
+  SSH: "эс эс эйч",
+  MCP: "эм си пи",
+  VPN: "вэ пэ эн",
+  JSON: "джейсон",
+  SQL: "эс кю эл",
+  HTML: "эйч ти эм эл",
+  CSS: "си эс эс",
+  JS: "джей эс",
+  TS: "ти эс",
+  PR: "пи ар",
+  MR: "эм ар",
+  CI: "си ай",
+  CD: "си ди",
+  "CI/CD": "си ай си ди",
+  PDF: "пэ дэ эф",
+  ID: "ай ди",
+  OK: "окей",
+  FAQ: "фак",
+  README: "ридми",
+  macOS: "макос",
+  iOS: "ай ос",
+  iPhone: "айфон",
+  ChatGPT: "чат гэ пэ тэ",
+  Docker: "докер",
+  Linux: "линукс",
+  Windows: "виндоус",
+  Python: "пайтон",
+  "Node.js": "ноуд джей эс",
+  npm: "эн пи эм",
+  bug: "баг",
+  fix: "фикс",
+  push: "пуш",
+  pull: "пул",
+  commit: "коммит",
+  merge: "мёрдж",
+  branch: "брэнч",
+  release: "релиз",
+  deploy: "деплой",
+  build: "билд",
+  frontend: "фронтенд",
+  backend: "бэкенд",
+  check: "чек",
+  email: "имейл",
+  wifi: "вайфай",
+  prompt: "промпт",
+  token: "токен",
+  agent: "агент",
+  skill: "скилл",
+});
+
 export const DEFAULT_SETTINGS = Object.freeze({
   voice: "baya",
   speed: 1.0,
-  dictionary: {},
+  dictionary: DEFAULT_DICTIONARY,
 });
 
 function defaults() {
-  return { voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed, dictionary: {} };
+  return { voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed, dictionary: { ...DEFAULT_DICTIONARY } };
 }
 
 function settingsPath(dataDir) {
@@ -28,6 +96,7 @@ export function read(dataDir) {
   const speed = Number(raw.speed);
   if (Number.isFinite(speed) && speed >= 0.25 && speed <= 4) out.speed = speed;
   if (raw.dictionary && typeof raw.dictionary === "object" && !Array.isArray(raw.dictionary)) {
+    out.dictionary = {};
     for (const [key, value] of Object.entries(raw.dictionary)) {
       if (key && typeof value === "string") out.dictionary[key] = value;
     }
