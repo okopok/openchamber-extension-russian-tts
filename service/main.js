@@ -14,7 +14,7 @@ function sendJson(res, status, payload) {
 
 const server = http.createServer((req, res) => {
   const auth = req.headers.authorization || "";
-  if (TOKEN && auth !== `Bearer ${TOKEN}`) {
+  if (!TOKEN || auth !== `Bearer ${TOKEN}`) {
     sendJson(res, 401, { ok: false, error: "unauthorized" });
     return;
   }

@@ -65,3 +65,41 @@ test("service health and auth", async (t) => {
   const code = await new Promise((resolve) => child.once("exit", resolve));
   assert.equal(code, 0);
 });
+
+test("service rejects requests when token is missing", async (t) => {
+  const port = await freePort();
+  const env = { ...process.env, OPENCHAMBER_SERVICE_PORT: String(port) };
+  delete env.OPENCHAMBER_SERVICE_TOKEN;
+  const child = spawn(process.execPath, [serviceEntry], {
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(() => {
+    if (child.exitCode === null) child.kill("SIGKILL");
+  });
+
+  const base = `http://127.0.0.1:${port}`;
+  await new Promise((resolve, reject) => {
+    const deadline = Date.now() + 5000;
+    const poll = async () => {
+      try {
+        const res = await fetch(`${base}/health`);
+        resolve(res.status);
+      } catch (error) {
+        if (Date.now() > deadline) reject(error);
+        else setTimeout(poll, 50);
+      }
+    };
+    poll();
+  });
+
+  const noAuth = await fetch(`${base}/health`);
+  assert.equal(noAuth.status, 401);
+  const emptyBearer = await fetch(`${base}/health`, {
+    headers: { authorization: "Bearer " },
+  });
+  assert.equal(emptyBearer.status, 401);
+
+  child.kill("SIGTERM");
+  await new Promise((resolve) => child.once("exit", resolve));
+});
