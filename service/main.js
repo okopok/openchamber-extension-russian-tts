@@ -29,6 +29,8 @@ const state = {
 let child = null;
 let busy = false;
 let stopping = false;
+let bootstrapPromise = null;
+let reinstallPromise = null;
 
 function setPhase(phase, message = "") {
   state.phase = phase;
@@ -236,7 +238,7 @@ async function handle(req, res, url) {
     }
     busy = true;
     setPhase("starting", "Reinstalling");
-    (async () => {
+    reinstallPromise = (async () => {
       try {
         await stopPython();
         await killActiveProcesses();
@@ -326,13 +328,16 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`[openchamber-tts] service listening on 127.0.0.1:${server.address().port}`);
-  bootstrap();
+  bootstrapPromise = bootstrap();
 });
 
 async function shutdown() {
   if (stopping) return;
   stopping = true;
   logger.info("shutting down");
+  await Promise.all([stopPython(), killActiveProcesses()]);
+  // Let aborted bootstrap/reinstall finish cleanup (removeInstalled) before exiting.
+  await Promise.allSettled([bootstrapPromise, reinstallPromise].filter(Boolean));
   await Promise.all([stopPython(), killActiveProcesses()]);
   server.close(() => process.exit(0));
   // Do not hang on keep-alive connections.

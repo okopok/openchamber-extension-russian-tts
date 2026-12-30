@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -233,4 +234,48 @@ test("startServer spawns python, waits for health and passes settings", async (t
 
   await stopChild(started.child);
   assert.ok(started.child.exitCode !== null || started.child.signalCode !== null);
+});
+
+test("startServer persists and reuses preferred port across restarts", async (t) => {
+  const dir = await tempDir(t);
+  await fs.mkdir(path.join(dir, "venv", "bin"), { recursive: true });
+  await fs.mkdir(path.join(dir, "voices"), { recursive: true });
+  await fs.writeFile(path.join(dir, "venv", "bin", "python"), FAKE_PYTHON, { mode: 0o755 });
+  await fs.writeFile(path.join(dir, "installed.json"), "{}\n");
+
+  const first = await startServer({ dataDir: dir, timeoutMs: 5000 });
+  assert.ok(first.port > 0);
+  const saved = JSON.parse(await fs.readFile(path.join(dir, "port.json"), "utf8"));
+  assert.equal(saved.port, first.port);
+  await stopChild(first.child);
+
+  const second = await startServer({ dataDir: dir, timeoutMs: 5000 });
+  t.after(() => stopChild(second.child));
+  assert.equal(second.port, first.port);
+  const res = await fetch(`http://127.0.0.1:${second.port}/health`);
+  assert.equal(res.status, 200);
+  await stopChild(second.child);
+});
+
+test("startServer falls back to a free port when preferred port is busy", async (t) => {
+  const dir = await tempDir(t);
+  await fs.mkdir(path.join(dir, "venv", "bin"), { recursive: true });
+  await fs.mkdir(path.join(dir, "voices"), { recursive: true });
+  await fs.writeFile(path.join(dir, "venv", "bin", "python"), FAKE_PYTHON, { mode: 0o755 });
+  await fs.writeFile(path.join(dir, "installed.json"), "{}\n");
+
+  const blocker = net.createServer();
+  await new Promise((resolve) => blocker.listen(0, "127.0.0.1", resolve));
+  t.after(() => blocker.close());
+  const busyPort = blocker.address().port;
+  await fs.writeFile(path.join(dir, "port.json"), JSON.stringify({ port: busyPort }));
+
+  const started = await startServer({ dataDir: dir, timeoutMs: 5000 });
+  t.after(() => stopChild(started.child));
+  assert.notEqual(started.port, busyPort);
+  const saved = JSON.parse(await fs.readFile(path.join(dir, "port.json"), "utf8"));
+  assert.equal(saved.port, started.port);
+  const res = await fetch(`http://127.0.0.1:${started.port}/health`);
+  assert.equal(res.status, 200);
+  await stopChild(started.child);
 });

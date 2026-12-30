@@ -42,7 +42,8 @@
         "runtime": "host",
         "permissions": {
           "exec": ["uv", "python", "python3", "curl", "sh", "ffmpeg"]
-        }
+        },
+        "keepRunning": true
       }
     }
   },

@@ -261,6 +261,8 @@ test("SIGTERM during provisioning kills in-flight child", async (t) => {
   await waitExit(child);
   await waitGone(uvPid);
   assert.equal(await exists(path.join(dataDir, "installed.json")), false);
+  assert.equal(await exists(path.join(dataDir, "bin")), false);
+  assert.equal(await exists(path.join(dataDir, "venv")), false);
 });
 
 test("POST /restart replaces python child", async (t) => {

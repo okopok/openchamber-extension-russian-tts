@@ -516,10 +516,11 @@ host.onReady((ctx) => {
   applyHostReady(ctx, document.documentElement);
   if (mounted) return;
   mounted = true;
+  if (root.firstChild !== wrap) root.replaceChildren(wrap);
   boot();
 });
 setTimeout(() => {
-  if (!mounted) {
+  if (!mounted && root.firstChild === wrap) {
     root.replaceChildren(el("div", "empty", "Откройте панель Russian TTS из OpenChamber, чтобы управлять озвучкой."));
   }
 }, 1500);

@@ -31,6 +31,19 @@ function defaultRun(cmd, args, { env = {}, cwd, input } = {}) {
     activeProcesses.add(child);
     let stdout = "";
     let stderr = "";
+    let settled = false;
+    let exitTimer = null;
+    const finish = (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(exitTimer);
+      activeProcesses.delete(child);
+      if (code === 0) resolve({ stdout, stderr });
+      else {
+        const detail = stderr.trim() || stdout.trim();
+        reject(new Error(`command failed (${code}): ${cmd} ${args.join(" ")}${detail ? `\n${detail}` : ""}`));
+      }
+    };
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
@@ -40,17 +53,17 @@ function defaultRun(cmd, args, { env = {}, cwd, input } = {}) {
       stderr += chunk;
     });
     child.on("error", (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(exitTimer);
       activeProcesses.delete(child);
       reject(error);
     });
-    child.on("close", (code) => {
-      activeProcesses.delete(child);
-      if (code === 0) resolve({ stdout, stderr });
-      else {
-        const detail = stderr.trim() || stdout.trim();
-        reject(new Error(`command failed (${code}): ${cmd} ${args.join(" ")}${detail ? `\n${detail}` : ""}`));
-      }
+    // A grandchild holding stdio open can delay "close"; settle shortly after "exit".
+    child.on("exit", (code) => {
+      exitTimer = setTimeout(() => finish(code), 250);
     });
+    child.on("close", (code) => finish(code));
     if (input !== undefined) child.stdin.end(input);
     else child.stdin.end();
   });
@@ -91,6 +104,7 @@ function uvEnv(dataDir) {
     UV_CACHE_DIR: path.join(dataDir, "cache"),
     UV_PYTHON_INSTALL_DIR: path.join(dataDir, "python"),
     UV_NO_CONFIG: "1",
+    PYTHONDONTWRITEBYTECODE: "1",
   };
 }
 
@@ -144,7 +158,7 @@ export async function ensureInstalled({ dataDir, onProgress = () => {}, deps = {
     onProgress("models", "Downloading models");
     await fs.mkdir(torchHome, { recursive: true });
     await run(venvPython, ["-c", SILERO_SNIPPET], {
-      env: { TORCH_HOME: torchHome, PYTHONUNBUFFERED: "1" },
+      env: { TORCH_HOME: torchHome, PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1" },
     });
     await fs.mkdir(voicesDir, { recursive: true });
     for (const file of VOICE_FILES) {
@@ -173,6 +187,37 @@ function findFreePort() {
       const { port } = srv.address();
       srv.close(() => resolve(port));
     });
+  });
+}
+
+function portFile(dataDir) {
+  return path.join(dataDir, "port.json");
+}
+
+async function readPreferredPort(dataDir) {
+  try {
+    const raw = JSON.parse(await fs.readFile(portFile(dataDir), "utf8"));
+    const port = Number(raw?.port);
+    if (Number.isInteger(port) && port > 0 && port < 65536) return port;
+  } catch {
+    // no saved port yet
+  }
+  return null;
+}
+
+async function writePreferredPort(dataDir, port) {
+  await fs.mkdir(dataDir, { recursive: true });
+  const file = portFile(dataDir);
+  const tmp = `${file}.${process.pid}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify({ port }, null, 2) + "\n");
+  await fs.rename(tmp, file);
+}
+
+function canListen(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once("error", () => resolve(false));
+    srv.listen(port, "127.0.0.1", () => srv.close(() => resolve(true)));
   });
 }
 
@@ -206,7 +251,8 @@ export async function startServer({ dataDir, settings, timeoutMs = 30000, onSpaw
   if (!existsSync(venvPython)) throw new Error(`python venv not found: ${venvPython}`);
   if (!existsSync(SERVER_SCRIPT)) throw new Error(`tts server not found: ${SERVER_SCRIPT}`);
 
-  const port = await findFreePort();
+  const preferred = await readPreferredPort(dataDir);
+  const port = preferred && (await canListen(preferred)) ? preferred : await findFreePort();
   const child = spawn(venvPython, [SERVER_SCRIPT], {
     cwd: PYTHON_DIR,
     env: {
@@ -216,6 +262,7 @@ export async function startServer({ dataDir, settings, timeoutMs = 30000, onSpaw
       TTS_VOICES_DIR: path.join(dataDir, "voices"),
       TORCH_HOME: path.join(dataDir, "torch"),
       PYTHONUNBUFFERED: "1",
+      PYTHONDONTWRITEBYTECODE: "1",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -239,7 +286,10 @@ export async function startServer({ dataDir, settings, timeoutMs = 30000, onSpaw
       }
       try {
         const res = await fetch(`http://127.0.0.1:${port}/health`);
-        if (res.ok) return { port, child };
+        if (res.ok) {
+          await writePreferredPort(dataDir, port);
+          return { port, child };
+        }
       } catch {
         // not listening yet
       }

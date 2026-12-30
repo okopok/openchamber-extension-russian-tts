@@ -2257,10 +2257,11 @@ ${GUEST_UI_LOOK_CSS}`;
     applyHostReady(ctx, document.documentElement);
     if (mounted) return;
     mounted = true;
+    if (root.firstChild !== wrap) root.replaceChildren(wrap);
     boot();
   });
   setTimeout(() => {
-    if (!mounted) {
+    if (!mounted && root.firstChild === wrap) {
       root.replaceChildren(el2("div", "empty", "\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043F\u0430\u043D\u0435\u043B\u044C Russian TTS \u0438\u0437 OpenChamber, \u0447\u0442\u043E\u0431\u044B \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u043E\u0437\u0432\u0443\u0447\u043A\u043E\u0439."));
     }
   }, 1500);
